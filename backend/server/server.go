@@ -156,7 +156,7 @@ func (s *Server) registerDebugRoutes() {
 // ─────────────────────────────────────────────────────────────────────────────
 
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
-	s.json(w, map[string]string{"status": "ok", "version": "0.1.0"})
+	s.json(w, map[string]string{"status": "ok", "version": "3.5.6"})
 }
 
 func (s *Server) handleLibraryStats(w http.ResponseWriter, r *http.Request) {
