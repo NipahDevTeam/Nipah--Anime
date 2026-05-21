@@ -2,14 +2,8 @@
 
 # Nipah! Anime
 
-**A bilingual desktop app for anime streaming, manga reading, AniList sync, and local library management.**  
-**Una app de escritorio bilingue para streaming de anime, lectura de manga, sincronizacion con AniList, y gestion de biblioteca local.**
-
-</div>
-
-<p align="center">
-  <img src="./banner.png" alt="Nipah! Anime banner" width="100%" />
-</p>
+**A desktop app for anime streaming, manga reading, AniList sync, and local library management.**  
+**Una app de escritorio para streaming de anime, lectura de manga, sincronizacion con AniList, y gestion de biblioteca local.**
 
 ---
 
