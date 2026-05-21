@@ -3,7 +3,13 @@
 # Nipah! Anime
 
 **A desktop app for anime streaming, manga reading, AniList sync, and local library management.**  
-**Una app de escritorio para streaming de anime, lectura de manga, sincronizacion con AniList, y gestion de biblioteca local.**
+**Una app de escritorio  para streaming de anime, lectura de manga, sincronizacion con AniList, y gestion de biblioteca local.**
+
+</div>
+
+<p align="center">
+  <img src="./banner.png" alt="Nipah! Anime banner" width="100%" />
+</p>
 
 ---
 
@@ -13,7 +19,7 @@ Nipah! Anime is an app for anime streaming, manga reading, AniList sync, and loc
 
 ### Support
 
-You can support the project by starring the repository and sharing it with other anime and manga fans.
+Nipah! Anime is a one-man project, developed and maintained with ongoing care. Please support it by giving this repo a star and sharing it with others.
 
 ### Tech Stack
 
@@ -41,9 +47,9 @@ You can support the project by starring the repository and sharing it with other
 
 Nipah! Anime es una app de streaming de anime, lectura de manga, sincronizacion con AniList y gestion de biblioteca local.
 
-### Apoyo
+### Donaciones / Apoyo
 
-Puedes apoyar el proyecto dándole una estrella al repositorio y compartiéndolo con otros fans del anime y el manga.
+Nipah! Anime es un proyecto desarrollado y mantenido por una sola persona. Por favor apoyalo dandole una estrella a este repositorio y compartiendolo con otros.
 
 ### Tech Stack
 
