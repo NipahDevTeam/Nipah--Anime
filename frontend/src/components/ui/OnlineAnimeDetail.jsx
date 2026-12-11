@@ -7,6 +7,7 @@ import { useI18n } from '../../lib/i18n'
 import { extractAniListAnimeSearchMedia } from '../../lib/anilistSearch'
 import { isAniListMetadataFallbackActive } from '../../lib/anilistStatus'
 import { enrichEpisodesWithAnimePaheArtwork, hasZeroThumbnailCoverage, mergeEpisodeArtworkByNumber } from '../../lib/episodeArtwork'
+import { isAnimePaheAccessBlocked } from '../../lib/onlineAnimeResolver'
 import { pickEpisodeArtwork } from '../../lib/episodeArtworkPriority'
 import IntegratedVideoPlayer from './IntegratedVideoPlayer'
 import { perfEnd, perfMark } from '../../lib/perfTrace'
@@ -214,6 +215,10 @@ export default function OnlineAnimeDetail({ anime, onBack, onAnimeChange = null,
     resolvingSource: isEnglish ? 'Resolving source...' : 'Resolviendo fuente...',
     sourceResolveFailure: isEnglish ? "Source could not be resolved (っ˘̩╭╮˘̩)っ. Please try another provider." : 'No se pudo resolver la fuente (っ˘̩╭╮˘̩)っ. Intenta con otro proveedor.',
     noEpisodesDesc: (name) => isEnglish ? `No episodes were found for this series on ${name}.` : `No se encontraron episodios para esta serie en ${name}.`,
+    animePaheUnavailable: isEnglish ? 'AnimePahe unavailable' : 'AnimePahe no disponible',
+    animePaheBlocked: isEnglish
+      ? 'AnimePahe blocked access from this connection. Try another source.'
+      : 'AnimePahe bloqueó el acceso desde esta conexión. Prueba otra fuente.',
     loading: isEnglish ? 'Loading...' : 'Cargando...',
     unwatchedEpisodes: isEnglish ? 'Show unwatched' : 'Ver no vistos',
     allEpisodes: isEnglish ? 'Show all episodes' : 'Ver todos los episodios',
@@ -528,11 +533,12 @@ export default function OnlineAnimeDetail({ anime, onBack, onAnimeChange = null,
         watched: Boolean(ep.watched),
       }))
     },
-    placeholderData: anime.prefetchedEpisodes ?? [],
+    placeholderData: anime.prefetchedEpisodes,
     staleTime: 15 * 60_000,
     gcTime: 45 * 60_000,
     refetchOnMount: 'always',
     refetchOnWindowFocus: false,
+    retry: (failureCount, error) => failureCount < 1 && !isAnimePaheAccessBlocked(error),
     enabled: Boolean(anime.source_id && sourceAnimeID && !isResolvingSource),
   })
 
@@ -624,7 +630,12 @@ export default function OnlineAnimeDetail({ anime, onBack, onAnimeChange = null,
   }, [sourceAnimeID, anime.source_id, anime.anilistDescription, anime.description, isResolvingSource])
 
   const loading = isResolvingSource || episodesQuery.isLoading
-  const error = anime.source_resolve_error || episodesQuery.error?.message || null
+  const loadError = anime.source_resolve_error || episodesQuery.error
+  const animePaheBlocked = isAnimePaheAccessBlocked(loadError)
+  const error = animePaheBlocked ? ui.animePaheBlocked : (loadError?.message || loadError)
+  const errorTitle = animePaheBlocked
+    ? ui.animePaheUnavailable
+    : (anime.source_resolve_error ? ui.sourceResolveFailure : ui.resolveError)
   const animeDetail = animeDetailQuery.data
   const selectedCharacters = animeDetailQuery.data?.characters ?? []
   const visibleEpisodes = useMemo(() => (
@@ -1581,9 +1592,9 @@ export default function OnlineAnimeDetail({ anime, onBack, onAnimeChange = null,
             ) : loading ? <EpisodeGridSkeleton count={6} /> : null}
 
             {!loading && error ? (
-              <div className="empty-state" style={{ padding: '40px 0' }}>
-                <div className="empty-state-title">{anime.source_resolve_error ? ui.sourceResolveFailure : ui.resolveError}</div>
-                <p className="empty-state-desc">{String(error)}</p>
+              <div className="empty-state" role="status" style={{ padding: '40px 0' }}>
+                <div className="empty-state-title">{errorTitle}</div>
+                <p className="empty-state-desc" style={{ color: 'var(--gui2-text-soft)' }}>{String(error)}</p>
               </div>
             ) : null}
 

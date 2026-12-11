@@ -5,8 +5,10 @@ package animepahe
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html"
+	"net/http"
 	neturl "net/url"
 	"regexp"
 	"sort"
@@ -34,6 +36,9 @@ var animePaheMirrorBases = []string{
 
 var httpSession = httpclient.NewSession(15)
 var fetchAnimePaheAPIWithBrowserFallback = fetchAPIWithBrowserFallback
+
+// ErrAccessBlocked indicates an explicit access denial from the provider.
+var ErrAccessBlocked = errors.New("AnimePahe blocked access from this connection")
 
 type Extension struct{}
 
@@ -71,6 +76,9 @@ func (e *Extension) Search(query string, lang extensions.Language) ([]extensions
 			apiURL := fmt.Sprintf("%s/api?m=search&q=%s", base, urlEncode(candidate))
 			body, err := fetchAnimePaheAPIWithBrowserFallback(apiURL)
 			if err != nil {
+				if errors.Is(err, ErrAccessBlocked) {
+					return nil, err
+				}
 				lastErr = err
 				continue
 			}
@@ -164,6 +172,9 @@ func (e *Extension) GetEpisodes(animeID string) ([]extensions.Episode, error) {
 		all = all[:0]
 		firstPage, err := animePaheFetchReleasePage(base, animeID, 1)
 		if err != nil {
+			if errors.Is(err, ErrAccessBlocked) {
+				return nil, err
+			}
 			lastErr = err
 			continue
 		}
@@ -172,6 +183,9 @@ func (e *Extension) GetEpisodes(animeID string) ([]extensions.Episode, error) {
 		if firstPage.lastPage > 1 {
 			pageResults, err := animePaheFetchRemainingReleasePages(base, animeID, firstPage.lastPage)
 			if err != nil {
+				if errors.Is(err, ErrAccessBlocked) {
+					return nil, err
+				}
 				lastErr = err
 				continue
 			}
@@ -256,7 +270,7 @@ func animePaheFetchRemainingReleasePages(base, animeID string, lastPage int) (ma
 			mu.Lock()
 			defer mu.Unlock()
 			if err != nil {
-				if firstErr == nil {
+				if firstErr == nil || errors.Is(err, ErrAccessBlocked) {
 					firstErr = err
 				}
 				return
@@ -798,10 +812,16 @@ func fetchPage(rawURL, referer string) (string, error) {
 
 func fetchAPIWithBrowserFallback(rawURL string) (string, error) {
 	body, err := fetchAPI(rawURL)
+	if errors.Is(err, ErrAccessBlocked) {
+		return "", err
+	}
 	if err == nil && !animePaheBlockedBody(body) {
 		return body, nil
 	}
 	browserBody, browserErr := browserFetch(rawURL, "application/json, */*;q=0.9", true)
+	if browserErr == nil && animePaheHardBlock(browserBody) {
+		return "", ErrAccessBlocked
+	}
 	if browserErr == nil && !animePaheBlockedBody(browserBody) {
 		return browserBody, nil
 	}
@@ -819,10 +839,16 @@ func fetchAPIWithBrowserFallback(rawURL string) (string, error) {
 
 func fetchPageWithBrowserFallback(rawURL, referer string) (string, error) {
 	body, err := fetchPage(rawURL, referer)
+	if errors.Is(err, ErrAccessBlocked) {
+		return "", err
+	}
 	if err == nil && !animePaheBlockedBody(body) {
 		return body, nil
 	}
 	browserBody, browserErr := browserFetch(rawURL, "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", false)
+	if browserErr == nil && animePaheHardBlock(browserBody) {
+		return "", ErrAccessBlocked
+	}
 	if browserErr == nil && !animePaheBlockedBody(browserBody) {
 		return browserBody, nil
 	}
@@ -840,6 +866,9 @@ func fetchPageWithBrowserFallback(rawURL, referer string) (string, error) {
 
 func fetchWithCookies(rawURL, referer string, extraHeaders map[string]string, retryOnBlock bool) (string, error) {
 	body, status, err := doAnimePaheRequest(rawURL, referer, extraHeaders, "")
+	if err == nil && status == http.StatusForbidden && animePaheHardBlock(body) {
+		return "", ErrAccessBlocked
+	}
 	if err == nil && status < 400 && !animePaheBlockedBody(body) {
 		return body, nil
 	}
@@ -862,6 +891,9 @@ func fetchWithCookies(rawURL, referer string, extraHeaders map[string]string, re
 	body, status, err = doAnimePaheRequest(rawURL, referer, extraHeaders, cookieHeader)
 	if err != nil {
 		return "", err
+	}
+	if status == http.StatusForbidden && animePaheHardBlock(body) {
+		return "", ErrAccessBlocked
 	}
 
 	// DDoS-Guard blocked us again — invalidate cookies and retry once
@@ -899,6 +931,11 @@ func doAnimePaheRequest(rawURL, referer string, extraHeaders map[string]string, 
 		return "", 0, err
 	}
 	return string(resp.Body), resp.StatusCode, nil
+}
+
+func animePaheHardBlock(body string) bool {
+	value := strings.ToLower(body)
+	return strings.Contains(value, "cloudflare") && strings.Contains(value, "sorry, you have been blocked")
 }
 
 func animePaheBlockedBody(body string) bool {

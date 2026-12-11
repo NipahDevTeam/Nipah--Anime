@@ -19,6 +19,12 @@ assert.ok(
   'Search should normalize selected anime from navigation state on initial mount',
 )
 
+assert.match(
+  source,
+  /if \(consumedNavigationKeyRef\.current === location\.key\) return[\s\S]*?consumedNavigationKeyRef\.current = location\.key\s+navigate\(location\.pathname, \{ replace: true, state: null \}\)/,
+  'Search should mark a navigation as consumed before asking the router to clear its state',
+)
+
 assert.ok(
   source.includes('if (navState.seedAniListMedia) {'),
   'Search should support opening a seeded AniList media shell from navigation state',
