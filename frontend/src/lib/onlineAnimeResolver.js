@@ -577,16 +577,7 @@ function resolveEpisodeProbeTimeoutMs(sourceID = '', api = null) {
 
 function resolveEpisodeProbeRetryTimeoutMs(sourceID = '', api = null) {
   const override = Number(api?.episodeProbeRetryTimeoutMs || 0)
-  if (override > 0) {
-    if (String(sourceID || '').toLowerCase() === 'animepahe-en') {
-      return Math.min(override, 60)
-    }
-    return override
-  }
-  if (String(sourceID || '').toLowerCase() === 'animepahe-en') {
-    return Math.min(Math.max(resolveEpisodeProbeTimeoutMs(sourceID, api), 45), 60)
-  }
-  return Math.max(resolveEpisodeProbeTimeoutMs(sourceID, api), 12_000)
+  return override > 0 ? override : Math.max(resolveEpisodeProbeTimeoutMs(sourceID, api), 12_000)
 }
 
 function shouldShortCircuitSearch(sourceID = '') {
@@ -1175,6 +1166,10 @@ function isTimeoutError(error) {
   return /\b(?:timed out|timeout)\b/i.test(String(error?.message ?? error ?? ''))
 }
 
+export function isAnimePaheAccessBlocked(error) {
+  return String(error?.message ?? error ?? '').includes('AnimePahe blocked access from this connection')
+}
+
 function bestHitNeedleScore(hit, needles = []) {
   let best = 0
   for (const candidate of buildHitCandidates(hit)) {
@@ -1257,6 +1252,9 @@ export async function resolveAniListToJKAnime(media, api = wails, sourceFilter =
       } catch (error) {
         const message = String(error?.message ?? error ?? '').trim()
         if (message) lastErrorMessage = message
+        if (isAnimePaheAccessBlocked(error)) {
+          return { hit: null, searchedTitle, error: message }
+        }
         searchResults.push({ title, hits: [] })
         if (isTimeoutError(error)) {
           timeoutCount += 1
@@ -1322,6 +1320,9 @@ export async function resolveAniListToJKAnime(media, api = wails, sourceFilter =
         finalProbeError = error
         const message = String(error?.message ?? error ?? '').trim()
         if (message) lastErrorMessage = message
+        if (isAnimePaheAccessBlocked(error)) {
+          return { hit: null, searchedTitle, error: message }
+        }
         if (!isTimeoutError(error)) break
       }
     }

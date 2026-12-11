@@ -521,6 +521,7 @@ export default function Search() {
   const inputRef = useRef(null)
   const searchRequestRef = useRef(0)
   const selectionTaskRef = useRef(0)
+  const consumedNavigationKeyRef = useRef(null)
   const catalogPerfTokenRef = useRef('')
   const hasPendingNavigationIntent = Boolean(
     location.state?.selectedAnime ||
@@ -936,6 +937,9 @@ export default function Search() {
     const navState = location.state
     if (!navState) return
     if (!sourceSettingsReady && (navState.seedAniListMedia || navState.preSearch)) return
+    if (consumedNavigationKeyRef.current === location.key) return
+    // Clearing router state and updating the detail can render in separate commits.
+    consumedNavigationKeyRef.current = location.key
 
     navigate(location.pathname, { replace: true, state: null })
 
@@ -980,7 +984,7 @@ export default function Search() {
         silent: true,
       })
     }
-  }, [activeSource, hydrateSelectedAnimeDetail, location.pathname, location.state, navigate, openResolvedHit, performSearch, resolveAniListMedia, sourceSettingsReady])
+  }, [activeSource, hydrateSelectedAnimeDetail, location.key, location.pathname, location.state, navigate, openResolvedHit, performSearch, resolveAniListMedia, sourceSettingsReady])
 
   const handleActiveSourceChange = useCallback((nextSourceID) => {
     const normalizedSourceID = normalizeAnimeSourceID(nextSourceID)

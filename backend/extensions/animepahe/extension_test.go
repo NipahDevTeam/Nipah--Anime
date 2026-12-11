@@ -1,7 +1,10 @@
 package animepahe
 
 import (
+	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
@@ -9,6 +12,34 @@ import (
 
 	"miruro/backend/extensions"
 )
+
+func TestBlockedAPIRequestDoesNotStartBrowserFallback(t *testing.T) {
+	requests := make(chan struct{}, 4)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case requests <- struct{}{}:
+		default:
+		}
+		w.WriteHeader(http.StatusForbidden)
+		fmt.Fprint(w, `<title>Attention Required! | Cloudflare</title><h1>Sorry, you have been blocked</h1>`)
+	}))
+	defer server.Close()
+
+	originalCookies := getAnimePaheValidCookies
+	t.Cleanup(func() { getAnimePaheValidCookies = originalCookies })
+	getAnimePaheValidCookies = func(string) ([]*http.Cookie, error) {
+		t.Error("a hard access block must not launch a cookie refresh")
+		return nil, errors.New("unexpected cookie refresh")
+	}
+
+	_, err := fetchAPIWithBrowserFallback(server.URL + "/api?m=release")
+	if !errors.Is(err, ErrAccessBlocked) {
+		t.Fatalf("expected the provider access error, got %v", err)
+	}
+	if got := len(requests); got != 1 {
+		t.Fatalf("expected a single HTTP request, got %d", got)
+	}
+}
 
 func TestExtractKwikURLsDetectsExplicitAudioLabels(t *testing.T) {
 	body := `

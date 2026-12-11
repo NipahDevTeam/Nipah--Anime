@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"net/url"
@@ -1500,50 +1501,56 @@ func (a *App) SearchOnline(query string, sourceID string) ([]map[string]interfac
 	} else {
 		sources = a.registry.ListAnime()
 	}
-	type result struct{ items []map[string]interface{} }
+	type result struct {
+		items []extensions.SearchResult
+		err   error
+	}
 
 	singleSource := len(sources) == 1
 
-	p := pool.NewWithResults[result]().WithMaxGoroutines(len(sources))
+	type sourceResult struct {
+		items []map[string]interface{}
+		err   error
+	}
+	p := pool.NewWithResults[sourceResult]().WithMaxGoroutines(len(sources))
 	for _, src := range sources {
 		src := src
-		p.Go(func() result {
+		p.Go(func() sourceResult {
 			sourceTimeout := animeSearchSourceTimeout(src.ID(), singleSource)
-			done := make(chan []extensions.SearchResult, 1)
+			done := make(chan result, 1)
 			go func() {
 				items, err := a.cachedAnimeSearch(src, query)
-				if err != nil {
-					done <- nil
-					return
-				}
-				done <- items
+				done <- result{items: items, err: err}
 			}()
 
-			var items []extensions.SearchResult
+			var search result
 			select {
-			case items = <-done:
+			case search = <-done:
 			case <-time.After(sourceTimeout):
 				log.Warn().Str("source", src.ID()).Dur("timeout", sourceTimeout).Msg("search timed out")
-				return result{}
+				return sourceResult{}
 			}
 
-			if items == nil {
-				return result{}
+			if search.err != nil {
+				return sourceResult{err: search.err}
 			}
-			mapped := make([]map[string]interface{}, 0, len(items))
-			for _, r := range items {
+			mapped := make([]map[string]interface{}, 0, len(search.items))
+			for _, r := range search.items {
 				mapped = append(mapped, map[string]interface{}{
 					"id": r.ID, "title": r.Title,
 					"cover_url": r.CoverURL, "year": r.Year,
 					"source_id": src.ID(), "source_name": src.Name(),
 				})
 			}
-			return result{items: mapped}
+			return sourceResult{items: mapped}
 		})
 	}
 
 	var all []map[string]interface{}
 	for _, r := range p.Wait() {
+		if strings.TrimSpace(sourceID) != "" && errors.Is(r.err, animepahe.ErrAccessBlocked) {
+			return nil, r.err
+		}
 		all = append(all, r.items...)
 	}
 	log.Debug().Str("source", sourceID).Str("query", query).Int("results", len(all)).Dur("took", time.Since(started)).Msg("SearchOnline")
